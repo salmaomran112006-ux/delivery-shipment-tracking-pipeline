@@ -27,7 +27,7 @@ stream_folder = "data/stream_input"
 os.makedirs(stream_folder, exist_ok=True)
 seen_files = set()
 
-print("بدء مراقبة مجلد الشحنات اللحظية (3 دورات متابعة)...")
+print("Starting real-time shipment folder monitoring (3 monitoring cycles)...")
 
 for cycle in range(1, 4):
     current_files = sorted(glob.glob(os.path.join(stream_folder, "*.csv")))
@@ -40,16 +40,16 @@ for cycle in range(1, 4):
         df = spark.read.option("header", True).schema(schema).csv(new_files)
         clean_df = df.dropna(subset=["city", "delivery_hours"])
 
-        print(f"\n--- دفعة جديدة رقم {cycle} (ملفات جديدة: {len(new_files)}) ---")
+        print(f"\n--- New Batch #{cycle} (new files: {len(new_files)}) ---")
         clean_df.groupBy("city").agg(
             count("*").alias("new_shipments"),
             spark_round(avg("delivery_hours"), 2).alias("avg_delivery_hours")
         ).orderBy("city").show()
     else:
-        print(f"\n--- دورة {cycle}: لا توجد ملفات جديدة حالياً ---")
+        print(f"\n--- Cycle {cycle}: No new files currently ---")
 
     if cycle < 3:
         time.sleep(3)
 
-print("انتهى تشغيل مراقبة البيانات اللحظية بنجاح!")
+print("Real-time data monitoring finished successfully!")
 spark.stop()

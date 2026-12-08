@@ -23,7 +23,7 @@ clean_df = raw_df.dropna(subset=["city", "distance_km", "weight_kg", "delivery_h
 
 clean_df.createOrReplaceTempView("shipments_view")
 
-print("--- إحصائيات عامة ---")
+print("--- Overall Statistics ---")
 spark.sql("""
     SELECT
         COUNT(*) AS total_shipments,
@@ -32,7 +32,7 @@ spark.sql("""
     FROM shipments_view
 """).show()
 
-print("--- إحصائيات حسب المدينة ---")
+print("--- Statistics by City ---")
 spark.sql("""
     SELECT
         city,
@@ -47,6 +47,6 @@ os.makedirs("output", exist_ok=True)
 pdf = clean_df.toPandas()
 pdf.to_parquet("output/clean_shipments.parquet", index=False)
 pdf.to_csv("output/clean_shipments.csv", index=False)
-print("تم الحفظ بنجاح في output/clean_shipments.parquet و output/clean_shipments.csv!")
+print("Successfully saved to output/clean_shipments.parquet and output/clean_shipments.csv!")
 
 spark.stop()
