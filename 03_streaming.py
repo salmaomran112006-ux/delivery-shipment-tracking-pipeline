@@ -2,12 +2,12 @@ import glob
 import os
 import time
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import avg, count, round as spark_round
+from pyspark.sql import functions as F
 from pyspark.sql.types import DoubleType, StringType, StructField, StructType
 
 spark = (
     SparkSession.builder
-    .appName("ShipmentRealTimeMonitor")
+    .appName("ShipmentRealTimeStreaming")
     .master("local[*]")
     .getOrCreate()
 )
@@ -23,33 +23,44 @@ schema = StructType([
     StructField("event_time", StringType(), True),
 ])
 
-stream_folder = "data/stream_input"
-os.makedirs(stream_folder, exist_ok=True)
-seen_files = set()
+stream_dir = "data/stream_input"
+stream_files = sorted(glob.glob(os.path.join(stream_dir, "*.csv")))
 
-print("Starting real-time shipment folder monitoring (3 monitoring cycles)...")
+if not stream_files:
+    raise FileNotFoundError(f"No streaming CSV files found in '{stream_dir}'")
 
-for cycle in range(1, 4):
-    current_files = sorted(glob.glob(os.path.join(stream_folder, "*.csv")))
-    new_files = [f for f in current_files if f not in seen_files]
+print(f"Spark UI available at: {spark.sparkContext.uiWebUrl}")
+print(f"Found {len(stream_files)} streaming micro-batch files. Starting real-time simulation...\n")
 
-    if new_files:
-        for f in new_files:
-            seen_files.add(f)
+cumulative_df = None
 
-        df = spark.read.option("header", True).schema(schema).csv(new_files)
-        clean_df = df.dropna(subset=["city", "delivery_hours"])
+for idx, file_path in enumerate(stream_files, start=1):
+    batch_df = (
+        spark.read
+        .option("header", True)
+        .schema(schema)
+        .csv(file_path)
+        .dropna(subset=["city", "delivery_hours"])
+        .withColumn("is_delayed", F.when(F.col("delivery_hours") > 120.0, 1).otherwise(0))
+    )
 
-        print(f"\n--- New Batch #{cycle} (new files: {len(new_files)}) ---")
-        clean_df.groupBy("city").agg(
-            count("*").alias("new_shipments"),
-            spark_round(avg("delivery_hours"), 2).alias("avg_delivery_hours")
-        ).orderBy("city").show()
-    else:
-        print(f"\n--- Cycle {cycle}: No new files currently ---")
+    cumulative_df = batch_df if cumulative_df is None else cumulative_df.unionByName(batch_df)
+    cumulative_df.createOrReplaceTempView("streaming_shipments")
 
-    if cycle < 3:
-        time.sleep(3)
+    print(f"=== Micro-Batch #{idx} | File: {os.path.basename(file_path)} ===")
+    spark.sql("""
+        SELECT
+            city,
+            COUNT(*) AS shipments_count,
+            ROUND(AVG(delivery_hours), 2) AS avg_delivery_hours,
+            SUM(is_delayed) AS delayed_shipments
+        FROM streaming_shipments
+        GROUP BY city
+        ORDER BY shipments_count DESC
+        LIMIT 10
+    """).show(truncate=False)
 
-print("Real-time data monitoring finished successfully!")
+    time.sleep(2)
+
+print("Finished processing all streaming batches.")
 spark.stop()
