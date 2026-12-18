@@ -7,9 +7,11 @@ spark = (
     SparkSession.builder
     .appName("ShipmentBatchSQL")
     .master("local[*]")
+    .config("spark.ui.showConsoleProgress", "false")
     .getOrCreate()
 )
-spark.sparkContext.setLogLevel("WARN")
+
+spark.sparkContext.setLogLevel("ERROR")
 
 schema = StructType([
     StructField("shipment_id", StringType(), True),
