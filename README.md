@@ -38,3 +38,4 @@ python prepare_real_data.py
 ### 3. Run the End-to-End Pipeline
 ```bash
 python run_pipeline.py
+```
