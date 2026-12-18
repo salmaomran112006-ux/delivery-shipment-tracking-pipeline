@@ -16,7 +16,7 @@ An end-to-end Big Data processing pipeline built with **Apache Spark (PySpark)**
 ## Project Architecture & Files
 - **`prepare_real_data.py`**: Cleans raw dataset columns, standardizes schema, and splits data into batch and streaming folders.
 - **`01_batch_sql.py`**: Loads batch shipment data into Spark, filters invalid/null records (`997,919` valid rows), runs Spark SQL analytical queries (overall metrics & top cities by average delivery time), and exports `output/clean_shipments.csv`.
-- **`02_train_ml.py`**: Builds a Spark ML `Pipeline` (`StringIndexer`, `VectorAssembler`, `RandomForestClassifier` with `numTrees=30, maxBins=64`) to predict delayed shipments (`delivery_hours > 120.0`), achieving **64.25% accuracy** on an 80/20 train-test split.
+- **`02_train_ml.py`**: Builds a Spark ML `Pipeline` (`StringIndexer`, `VectorAssembler`, `RandomForestClassifier` with `numTrees=30, maxBins=64`) to predict delayed shipments (`delivery_hours > 120.0`), achieving **64.36% accuracy** on an 80/20 train-test split.
 - **`03_streaming.py`**: Simulates real-time micro-batch ingestion across incoming CSV batches, computing live cumulative shipment counts, average delivery hours, and delayed shipment totals per city using Spark SQL.
 - **`run_pipeline.py`**: Orchestrates and runs the entire pipeline end-to-end in sequence.
 - **`spark_ui.png`**: Screenshot of the Spark Web UI monitoring jobs, stages, and execution metrics.

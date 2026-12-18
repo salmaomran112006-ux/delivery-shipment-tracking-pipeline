@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Delivery & Shipment Tracking Pipeline Dashboard</title>
+  <title>Delivery &amp; Shipment Tracking Pipeline Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
@@ -194,9 +194,9 @@
     <header>
       <div>
         <h1>Delivery &amp; Shipment Tracking Pipeline</h1>
-        <p>End-to-End Big Data Pipeline with PySpark (Batch SQL, Spark ML, and Micro-Batch Streaming)</p>
+        <p>End-to-End Big Data Pipeline with PySpark (Batch SQL, Spark ML, and Structured/Micro-Batch Streaming)</p>
       </div>
-      <span class="badge">~1,000,123 Records • 51 Cities</span>
+      <span class="badge">~1,000,123 Records &bull; 51 Cities</span>
     </header>
 
     <section class="grid-4">
@@ -217,7 +217,7 @@
       </div>
       <div class="card">
         <div class="kpi-label">Random Forest Accuracy</div>
-        <div class="kpi-value">64.25%</div>
+        <div class="kpi-value">64.36%</div>
         <div class="kpi-sub">numTrees=30, maxBins=64</div>
       </div>
     </section>
@@ -234,7 +234,7 @@
         <canvas id="delayChart"></canvas>
       </div>
       <div class="card">
-        <h2>Micro-Batch Streaming Simulator (2,000 Rows)</h2>
+        <h2>Structured / Micro-Batch Streaming Simulator (2,000 Rows)</h2>
         <p style="color: var(--muted); margin-bottom: 12px;">
           Click to process 4 micro-batches (500 rows each) and inspect live cumulative metrics.
         </p>
@@ -261,7 +261,7 @@
       <h2>Discussion &amp; Spark UI Notes</h2>
       <ul>
         <li>Configured <strong>maxBins=64</strong> in <code>RandomForestClassifier</code> to handle the 51-city categorical feature cleanly.</li>
-        <li>Used <strong>Micro-Batch Streaming</strong> over CSV batches to run reliably on Windows while computing cumulative SQL metrics.</li>
+        <li>Used <strong>Spark Structured / Micro-Batch Streaming</strong> over CSV batches to run reliably on Windows while computing city-level metrics.</li>
         <li>Captured <code>spark_ui.png</code> from the <code>ShipmentML application UI</code> session showing active and completed jobs and stages.</li>
       </ul>
     </section>
@@ -286,8 +286,8 @@
       },
       {
         name: "03_streaming.py",
-        title: "Micro-Batch Streaming Simulation",
-        desc: "Ingests incoming batch files sequentially and updates cumulative shipment counts, average delivery hours, and delayed totals."
+        title: "Structured / Micro-Batch Streaming Simulation",
+        desc: "Ingests incoming batch files sequentially and computes shipment counts, average delivery hours, and delayed totals per city."
       },
       {
         name: "run_pipeline.py",
