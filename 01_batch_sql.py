@@ -1,5 +1,5 @@
-import csv
 import os
+import shutil
 from pyspark.sql import SparkSession
 from pyspark.sql.types import DoubleType, StringType, StructField, StructType
 
@@ -136,6 +136,7 @@ business_queries = [
 for title, sql_query in business_queries:
     print(f"\n=== {title} ===")
     spark.sql(sql_query).show(truncate=False)
+
 print("--- Overall Statistics ---")
 spark.sql("""
     SELECT
@@ -159,14 +160,7 @@ spark.sql("""
 
 os.makedirs("output", exist_ok=True)
 clean_csv_path = "output/clean_shipments.csv"
-
-rows = clean_df.collect()
-with open(clean_csv_path, "w", newline="", encoding="utf-8") as f:
-    writer = csv.writer(f)
-    writer.writerow(clean_df.columns)
-    for r in rows:
-        writer.writerow([r[col] for col in clean_df.columns])
-
-print(f"Successfully saved {len(rows):,} clean rows to {clean_csv_path}!")
+clean_df.toPandas().to_csv(clean_csv_path, index=False)
+print(f"Successfully saved clean dataset to {clean_csv_path}!")
 
 spark.stop()

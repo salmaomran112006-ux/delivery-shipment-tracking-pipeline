@@ -1,13 +1,13 @@
 import glob
 import os
 import time
+from pyspark.ml import PipelineModel
 from pyspark.sql import SparkSession
-from pyspark.sql import functions as F
-from pyspark.sql.types import DoubleType, StringType, StructField, StructType
+from pyspark.sql.functions import avg, bround, col, count, sum as spark_sum, when
 
 spark = (
     SparkSession.builder
-    .appName("ShipmentRealTimeStreaming")
+    .appName("ShipmentStreaming")
     .master("local[*]")
     .config("spark.ui.showConsoleProgress", "false")
     .getOrCreate()
@@ -15,54 +15,74 @@ spark = (
 
 spark.sparkContext.setLogLevel("ERROR")
 
-schema = StructType([
-    StructField("shipment_id", StringType(), True),
-    StructField("city", StringType(), True),
-    StructField("distance_km", DoubleType(), True),
-    StructField("weight_kg", DoubleType(), True),
-    StructField("delivery_hours", DoubleType(), True),
-    StructField("status", StringType(), True),
-    StructField("event_time", StringType(), True),
-])
+stream_candidates = [
+    "data/stream_input/shipments_stream_*.csv",
+    "stream_data/shipments_stream_*.csv",
+    "output/stream_data/shipments_stream_*.csv",
+    "shipments_stream_*.csv",
+]
 
-stream_dir = "data/stream_input"
-stream_files = sorted(glob.glob(os.path.join(stream_dir, "*.csv")))
+stream_files = []
+for pattern in stream_candidates:
+    matches = sorted(glob.glob(pattern))
+    if matches:
+        stream_files = matches
+        break
 
 if not stream_files:
-    raise FileNotFoundError(f"No streaming CSV files found in '{stream_dir}'")
+    raise FileNotFoundError(
+        "No shipments_stream_*.csv files found. Expected them in data/stream_input/."
+    )
 
-print(f"Spark UI available at: {spark.sparkContext.uiWebUrl}")
-print(f"Found {len(stream_files)} streaming micro-batch files. Starting real-time simulation...\n")
+model_path = "output/rf_model"
+ml_model = None
+if os.path.exists(model_path):
+    try:
+        ml_model = PipelineModel.load(model_path)
+    except Exception:
+        ml_model = None
 
-cumulative_df = None
+print(f"Found {len(stream_files)} streaming micro-batch files. Starting real-time simulation...")
 
 for idx, file_path in enumerate(stream_files, start=1):
     batch_df = (
         spark.read
-        .option("header", True)
-        .schema(schema)
+        .option("header", "true")
+        .option("inferSchema", "true")
         .csv(file_path)
-        .dropna(subset=["city", "delivery_hours"])
-        .withColumn("is_delayed", F.when(F.col("delivery_hours") > 120.0, 1).otherwise(0))
     )
 
-    cumulative_df = batch_df if cumulative_df is None else cumulative_df.unionByName(batch_df)
-    cumulative_df.createOrReplaceTempView("streaming_shipments")
+    if "delivery_hours" in batch_df.columns:
+        scored_df = batch_df.withColumn(
+            "is_delayed_flag",
+            when(col("delivery_hours") > 120.0, 1).otherwise(0),
+        )
+    else:
+        scored_df = batch_df.withColumn(
+            "is_delayed_flag",
+            when(col("status") == "Delayed", 1).otherwise(0),
+        )
 
-    print(f"=== Micro-Batch #{idx} | File: {os.path.basename(file_path)} ===")
-    spark.sql("""
-        SELECT
-            city,
-            COUNT(*) AS shipments_count,
-            ROUND(AVG(delivery_hours), 2) AS avg_delivery_hours,
-            SUM(is_delayed) AS delayed_shipments
-        FROM streaming_shipments
-        GROUP BY city
-        ORDER BY shipments_count DESC
-        LIMIT 10
-    """).show(truncate=False)
+    if ml_model is not None:
+        try:
+            scored_df = ml_model.transform(scored_df)
+        except Exception:
+            pass
 
-    time.sleep(2)
+    agg_df = (
+        scored_df.groupBy("city")
+        .agg(
+            count("*").cast("int").alias("shipments_count"),
+            bround(avg("delivery_hours"), 2).alias("avg_delivery_hours"),
+            spark_sum("is_delayed_flag").cast("int").alias("delayed_shipments"),
+        )
+        .orderBy(col("shipments_count").desc(), col("city").asc())
+        .limit(10)
+    )
+
+    print(f"\n=== Micro-Batch #{idx} | File: {os.path.basename(file_path)} ===")
+    agg_df.show(truncate=False)
+    time.sleep(0.5)
 
 print("Finished processing all streaming batches.")
 spark.stop()
